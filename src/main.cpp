@@ -284,8 +284,8 @@ int main()
 
     // Game state and level progress
     GameState state = GameState::Title;
-    const int totalLevels = 16;
-    int currentLevel = 0;
+    const int totalLevels = 19;
+    int currentLevel = 1;
 
     // Keep names at 22 characters or fewer so they fit between the meter
     // bar and the progress squares.
@@ -306,6 +306,9 @@ int main()
         "14: The Gauntlet",
         "15: Pressure",
         "16: Final Shift"
+        "17: Spike Garden",
+        "18: Echo of the End",
+        "19: Double Lock"
     };
 
     // Texts: in-game
@@ -363,6 +366,11 @@ int main()
                p.y < rp.y + rs.y && p.y + size > rp.y;
     };
 
+    // Level objects. These are declared here (above restart) so that
+    // restart() can close the gates and reset the pads.
+    std::vector<Obstacle> obstacles;
+    std::vector<Switch> switches;
+
     // Helper: send the player back to the start (silent)
     auto restart = [&]()
     {
@@ -372,6 +380,12 @@ int main()
         onGround = false;
         nightmare = 0.f;
         facing = 1.f;
+
+        // Dying (or loading a level) closes every gate and resets every pad
+        for (auto& o : obstacles)
+            o.open = false;
+        for (auto& s : switches)
+            s.pressed = false;
     };
 
     // Helper: the player dies (red burst + sound + restart)
@@ -400,12 +414,6 @@ int main()
         calmMusic.stop();
         nightmareMusic.stop();
     };
-
-    // Obstacles
-    std::vector<Obstacle> obstacles;
-
-    // Switch pads (step 1: they are only drawn; stepping on them comes next)
-    std::vector<Switch> switches;
 
     // addObstacle(inTopWorld, deadly, x, width, height)
     // Solid obstacles are drawn with a brick texture; deadly ones as spikes.
@@ -445,7 +453,8 @@ int main()
     };
 
     // addSwitch(inTopWorld, x, id)
-    // A flat 40 x 8 pad lying on the platform.
+    // A flat 40 x 8 pad lying on the platform. Stepping on it opens every
+    // gate that has the same id.
     auto addSwitch = [&](bool topWorld, float x, int id)
     {
         Switch s{sf::RectangleShape({40.f, 8.f}), topWorld, id, false};
@@ -468,32 +477,39 @@ int main()
     };
 
     // Build a level: clear the old one, add the new obstacles and monsters
+        // Build a level: clear the old one, add the new obstacles and monsters
     auto loadLevel = [&](int index)
     {
         obstacles.clear();
         monsters.clear();
         switches.clear();
 
+        // Gold gates and pads: addGate(inTopWorld, x, width, height, id)
+        //                      addSwitch(inTopWorld, x, id)
+        // A pad opens every gate with the same id. A gate in the top world is
+        // paired with a solid bottom wall under it, so you cannot dive beneath.
+
         if (index == 0)
         {
-            // Level 1: learn to shift. The wall is too tall to jump over,
-            // and it is solid (not deadly), so exploring is safe.
+            // Level 1: learn to shift, then learn the gold pad.
             nightmareFillTime = 8.f;
             addObstacle(true, false, 380.f, 40.f, 220.f);
-
-            // STEP 1 TEST: remove the two // below to see a gate and a switch
-            addGate(true, 600.f, 40.f, 255.f, 0);   // gold wall (top world)
-            addSwitch(false, 200.f, 0);             // gold pad (bottom world)
+            addGate(true, 600.f, 40.f, 255.f, 0);            // gold wall before the door
+            addObstacle(false, false, 580.f, 80.f, 265.f);   // no diving under the gate
+            addSwitch(false, 200.f, 0);                      // pad in the bottom world
         }
         else if (index == 1)
         {
             // Level 2: a wide deadly strip, a hanging block and two monsters
             nightmareFillTime = 7.f;
-            addObstacle(true,  false, 120.f,  60.f, 60.f);   // top: solid step
-            addObstacle(true,  true,  230.f, 300.f, 30.f);   // top: wide deadly strip
-            addObstacle(false, false, 360.f,  60.f, 60.f);   // bottom: hanging block
-            addMonster(250.f, 240.f, 320.f, 70.f);
-            addMonster(460.f, 440.f, 500.f, 80.f);
+                addObstacle(true, false, 120.f, 60.f, 60.f);
+                addObstacle(true, true, 230.f, 300.f, 30.f);
+                addObstacle(false, false, 360.f, 60.f, 60.f);
+                addMonster(250.f, 240.f, 320.f, 70.f);
+                addMonster(460.f, 440.f, 550.f, 80.f);
+                addGate(true, 620.f, 40.f, 255.f, 0);
+                addObstacle(false, false, 600.f, 80.f, 265.f);
+                addSwitch(false, 470.f, 0);
         }
         else if (index == 2)
         {
@@ -504,11 +520,14 @@ int main()
             addObstacle(false, false, 300.f,  40.f, 70.f);   // bottom: hanging block
             addMonster(200.f, 190.f, 260.f, 80.f);
             addMonster(370.f, 350.f, 420.f, 100.f);
+            addGate(true, 706.f, 30.f, 255.f, 0);            // right before the door
+            addObstacle(false, false, 690.f, 50.f, 265.f);
+            addSwitch(false, 420.f, 0);
         }
         else if (index == 3)
         {
-            // Level 4: zigzag. Walls alternate between the worlds, so you
-            // have to chain shifts: down, up, down, up.
+            // Level 4: zigzag. Chain shifts, and this time the pad is in the
+            // sun and the gate is in the dark.
             nightmareFillTime = 6.f;
             addObstacle(true,  false, 180.f, 40.f, 200.f);   // top wall: dive before it
             addObstacle(false, false, 330.f, 40.f, 200.f);   // bottom wall: surface before it
@@ -516,6 +535,8 @@ int main()
             addObstacle(true,  false, 500.f, 40.f, 200.f);   // top wall: dive again
             addObstacle(false, false, 650.f, 40.f, 200.f);   // bottom wall: surface again
             addObstacle(true,  true,  680.f, 30.f,  30.f);   // last spikes before the door
+            addGate(false, 545.f, 30.f, 265.f, 0);           // gate in the bottom world
+            addSwitch(true, 270.f, 0);                       // pad in the top world
         }
         else if (index == 4)
         {
@@ -528,6 +549,9 @@ int main()
             addObstacle(true,  true,  660.f, 60.f,  30.f);   // spikes before the door
             addMonster(230.f, 200.f, 260.f,  90.f);          // guards the first surfacing spot
             addMonster(660.f, 640.f, 700.f, 110.f);          // guards the second one
+            addGate(true, 635.f, 25.f, 255.f, 0);
+            addObstacle(false, false, 620.f, 50.f, 265.f);
+            addSwitch(false, 250.f, 0);                      // under monster 1
         }
         else if (index == 5)
         {
@@ -539,6 +563,9 @@ int main()
             addObstacle(true,  true,  660.f,  30.f, 30.f);   // top: last hop before the door
             addMonster(200.f, 200.f, 250.f, 110.f);
             addMonster(380.f, 370.f, 420.f, 100.f);
+            addGate(true, 520.f, 30.f, 255.f, 0);
+            addObstacle(false, false, 505.f, 60.f, 265.f);
+            addSwitch(false, 300.f, 0);                      // between the two monsters
         }
         else if (index == 6)
         {
@@ -551,6 +578,9 @@ int main()
             addObstacle(false, false, 590.f,  40.f, 265.f);  // bottom wall
             addMonster(200.f, 170.f, 230.f, 120.f);
             addMonster(460.f, 450.f, 480.f, 130.f);
+            addGate(true, 670.f, 30.f, 255.f, 0);
+            addObstacle(false, false, 660.f, 50.f, 265.f);
+            addSwitch(false, 340.f, 0);                      // right after the first dive
         }
         else if (index == 7)
         {
@@ -560,11 +590,15 @@ int main()
             addObstacle(true, true,  500.f,  90.f,  30.f);   // spikes on top
             addMonster(210.f, 200.f, 270.f, 170.f);
             addMonster(390.f, 330.f, 430.f, 190.f);
-            addMonster(570.f, 570.f, 670.f, 160.f);          // start now inside its range
+            addMonster(570.f, 570.f, 670.f, 160.f);
+            addGate(true, 650.f, 30.f, 255.f, 0);
+            addObstacle(false, false, 635.f, 60.f, 265.f);
+            addSwitch(false, 470.f, 0);                      // between monsters 2 and 3
         }
         else if (index == 8)
         {
-            // Level 9: Stepping Stones. Two dives, one bottom wall, final hop.
+            // Level 9: Stepping Stones. The way under the last wall is locked
+            // from the dark side; the pad is up in the sun.
             nightmareFillTime = 1.5f;
             addObstacle(true,  false, 130.f,  50.f, 255.f);
             addObstacle(false, false, 330.f,  40.f, 265.f);
@@ -572,10 +606,12 @@ int main()
             addObstacle(true,  true,  650.f,  50.f,  30.f);  // spikes before the door
             addMonster(170.f, 160.f, 260.f, 150.f);
             addMonster(520.f, 510.f, 570.f, 150.f);
+            addGate(false, 575.f, 30.f, 265.f, 0);           // locks the run under the wall
+            addSwitch(true, 250.f, 0);
         }
         else if (index == 9)
         {
-            // Level 10: The Grinder. Long run, spike hop, short dive.
+            // Level 10: The Grinder. Walk LEFT first to hit the pad, then dive.
             nightmareFillTime = 2.2f;
             addObstacle(true,  false, 120.f, 240.f, 255.f);
             addObstacle(true,  true,  370.f,  40.f,  30.f);
@@ -584,15 +620,19 @@ int main()
             addMonster(170.f, 160.f, 210.f, 150.f);
             addMonster(290.f, 280.f, 330.f, 170.f);
             addMonster(580.f, 570.f, 620.f, 180.f);
+            addGate(false, 550.f, 30.f, 265.f, 0);           // locks the first run
+            addSwitch(false, 250.f, 0);                        // behind the start
         }
         else if (index == 10)
         {
-            // Level 11: Deep Breath - Long bottom section
+            // Level 11: Deep Breath. Long bottom section, locked halfway.
             nightmareFillTime = 6.0f;
             addObstacle(true, false, 100.f, 550.f, 250.f);   // Huge block on top
             addMonster(200.f, 150.f, 600.f, 130.f);
             addMonster(400.f, 150.f, 600.f, 140.f);
             addObstacle(false, true, 300.f, 100.f, 30.f);    // Spikes on bottom ceiling
+            addGate(false, 430.f, 30.f, 265.f, 0);           // halfway through the run
+            addSwitch(false, 200.f, 0);                       // behind the start
         }
         else if (index == 11)
         {
@@ -602,6 +642,9 @@ int main()
                 addObstacle(i % 2 == 0, false, 150.f + i * 100.f, 30.f, 180.f);
             addMonster(200.f, 80.f, 350.f, 350.f);
             addMonster(500.f, 340.f, 650.f, 350.f);
+            addGate(true, 700.f, 25.f, 255.f, 0);
+            addObstacle(false, false, 690.f, 50.f, 265.f);
+            addSwitch(false, 385.f, 0);                      // in the maze
         }
         else if (index == 12)
         {
@@ -612,6 +655,9 @@ int main()
             addObstacle(true,  false, 450.f, 150.f, 200.f);
             addMonster(400.f, 350.f, 600.f, 210.f);
             addMonster(600.f, 500.f, 700.f, 210.f);
+            addGate(true, 685.f, 30.f, 255.f, 0);
+            addObstacle(false, false, 670.f, 60.f, 265.f);
+            addSwitch(false, 150.f, 0);                      // before the bottom block
         }
         else if (index == 13)
         {
@@ -622,6 +668,9 @@ int main()
             addMonster(350.f, 230.f, 500.f, 170.f);
             addObstacle(true, true, 450.f, 250.f, 30.f);
             addMonster(550.f, 450.f, 600.f, 200.f);
+            addGate(true, 400.f, 30.f, 255.f, 0);            // between the two strips
+            addObstacle(false, false, 385.f, 60.f, 265.f);
+            addSwitch(false, 200.f, 0);                      // under monster 1
         }
         else if (index == 14)
         {
@@ -632,6 +681,8 @@ int main()
             addObstacle(true, false, 600.f, 70.f, 200.f);
             addMonster(300.f, 200.f, 520.f, 200.f);
             addMonster(650.f, 600.f, 720.f, 200.f);
+            addGate(false, 620.f, 20.f, 265.f, 0);           // locks the first run
+            addSwitch(false, 300.f, 0);                        // behind the start
         }
         else if (index == 15)
         {
@@ -644,11 +695,14 @@ int main()
             addObstacle(false, false, 550.f,  40.f, 150.f);
             addObstacle(true,  true,  600.f, 140.f,  30.f);
             addMonster(650.f, 600.f, 720.f, 200.f);
+            addGate(true, 310.f, 25.f, 255.f, 0);
+            addObstacle(false, false, 300.f, 45.f, 265.f);
+            addSwitch(false, 130.f, 0);                      // under the first spike strip
         }
         else if (index == 16)
         {
-            // Level 17 (not reachable until totalLevels is raised and a name is added)
-            nightmareFillTime = 0.4f;
+            // Level 17
+            nightmareFillTime = 1.4f;
             addObstacle(true,  false, 135.f, 120.f,  80.f);
             addObstacle(true,  false, 300.f, 120.f, 160.f);
             addObstacle(true,  true,  255.f,  45.f,  20.f);
@@ -659,7 +713,7 @@ int main()
         }
         else if (index == 17)
         {
-            // Level 18 (not reachable until totalLevels is raised and a name is added)
+            // Level 18 
             nightmareFillTime = 1.4f;
             addObstacle(true,  true,  100.f, 200.f,  30.f);
             addMonster(150.f, 100.f, 250.f, 180.f);
@@ -668,6 +722,23 @@ int main()
             addObstacle(false, false, 550.f,  40.f, 150.f);
             addObstacle(true,  true,  600.f, 140.f,  30.f);
             addMonster(650.f, 600.f, 720.f, 200.f);
+        }
+        else if (index == 18)
+        {
+            // Level 19 
+           nightmareFillTime = 1.7f;
+            addObstacle(true,  true,  100.f, 50.f, 30.f);
+            addObstacle(true,  false,  150.f, 40.f,80.f);
+            addMonster(150.f, 100.f, 400.f, 500.f);
+            addObstacle(true,  true,  190.f, 50.f, 30.f);
+            addObstacle(true,  false,  240.f,40.f,160.f);
+            addObstacle(true,  true,  280.f, 50.f, 30.f);
+            addSwitch(false, 330.f, 0);
+            addObstacle(true,  true,  460.f, 250.f, 30.f);
+            addGate(true, 410.f, 25.f, 255.f, 0);
+            addGate(false, 410.f, 25.f, 255.f, 0);
+            addMonster(400.f, 400.f, 720.f, 400.f);
+            addMonster(400.f, 100.f, 720.f, 300.f);
         }
 
         restart();
@@ -681,8 +752,8 @@ int main()
     spike.setOutlineThickness(1.5f);
     spike.setOutlineColor(sf::Color(120, 15, 25));
 
-    // Level progress squares (top-right corner)
-    sf::RectangleShape levelSquare({14.f, 14.f});
+    // Level progress squares (a row under the level name)
+    sf::RectangleShape levelSquare({10.f, 10.f});
 
     sf::Clock clock;
 
@@ -985,6 +1056,24 @@ int main()
 
         player.setPosition(pos);
 
+        // ---- 2b) Switches: stepping on a pad opens its gates ----
+        for (auto& s : switches)
+        {
+            if (s.pressed || s.inTopWorld != inTopWorld)
+                continue;                              // already pressed, or other world
+            if (!overlaps(pos, playerSize, s.pad))
+                continue;                              // not standing on it
+
+            s.pressed = true;
+            shiftSound.play();
+            emitParticles({s.pad.getPosition().x + 20.f, s.pad.getPosition().y},
+                          sf::Color(230, 190, 60), 14, 140.f);
+
+            for (auto& o : obstacles)
+                if (o.gateId == s.id)                  // same id = same pair
+                    o.open = true;                     // the gate is now ignored
+        }
+
         // ---- 3) Deadly obstacles (slightly forgiving hitbox) ----
         for (const auto& o : obstacles)
         {
@@ -1126,9 +1215,13 @@ int main()
             }
         }
 
-        // Switch pads
-        for (const auto& s : switches)
+        // Switch pads (dark once pressed)
+        for (auto& s : switches)
+        {
+            s.pad.setFillColor(s.pressed ? sf::Color(90, 70, 20)
+                                         : sf::Color(230, 190, 60));
             window.draw(s.pad);
+        }
 
         // Monsters: upside down (they hang from the platform), gently "breathing"
         for (const auto& m : monsters)
@@ -1154,10 +1247,13 @@ int main()
         window.draw(barBack);
         window.draw(barFill);
 
-        // Level progress squares
+               // Level progress squares: one centered row under the level name
+        const float squareStep = 16.f;                                     // space between squares
+        float startX = (windowWidth - totalLevels * squareStep) / 2.f;    // makes the row centered
+
         for (int i = 0; i < totalLevels; i++)
         {
-            levelSquare.setPosition({windowWidth - 20.f - (totalLevels - i) * 22.f, 15.f});
+            levelSquare.setPosition({startX + i * squareStep, 40.f});     // y = 40: below the name
 
             if (i < currentLevel)
                 levelSquare.setFillColor(sf::Color(255, 210, 50));    // completed
