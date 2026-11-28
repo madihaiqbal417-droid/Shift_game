@@ -19,8 +19,8 @@ target_link_libraries(Shift_game
     SFML::Audio
 )
 
-add_custom_command(TARGET Shift_game POST_BUILD
+# Copy the assets folder next to the exe on every build
+add_custom_target(copy_assets ALL
     COMMAND ${CMAKE_COMMAND} -E copy_directory
-        "${CMAKE_SOURCE_DIR}/assets"
-        "$<TARGET_FILE_DIR:Shift_game>/assets"
-)
+        ${CMAKE_SOURCE_DIR}/assets ${CMAKE_BINARY_DIR}/assets)
+add_dependencies(Shift_game copy_assets)

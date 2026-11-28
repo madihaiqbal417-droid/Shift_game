@@ -285,7 +285,7 @@ int main()
     // Game state and level progress
     GameState state = GameState::Title;
     const int totalLevels = 19;
-    int currentLevel = 1;
+    int currentLevel = 0;
 
     // Keep names at 22 characters or fewer so they fit between the meter
     // bar and the progress squares.
@@ -305,7 +305,7 @@ int main()
         "13: Leap of Faith",
         "14: The Gauntlet",
         "15: Pressure",
-        "16: Final Shift"
+        "16: Final Shift" ,
         "17: Spike Garden",
         "18: Echo of the End",
         "19: Double Lock"
@@ -333,13 +333,15 @@ int main()
 
     // Texts: win screen
     sf::Text winText(font, "YOU ESCAPED!", 36);
-    winText.setFillColor(sf::Color(60, 40, 0));
+    winText.setFillColor(sf::Color(255, 210, 50));          // gold letters
+    winText.setOutlineThickness(5.f);
+    winText.setOutlineColor(sf::Color(60, 40, 0));          // dark edge so they stand out
 
     sf::Text thanksText(font, "THANKS FOR PLAYING", 14);
-    thanksText.setFillColor(sf::Color(60, 40, 0));
+    thanksText.setFillColor(sf::Color(20, 30, 50));         // dark blue on the sky
 
     sf::Text continueText(font, "PRESS ENTER", 14);
-    continueText.setFillColor(sf::Color(60, 40, 0));
+    continueText.setFillColor(sf::Color(230, 230, 240));    // light on the dark lower half
 
     // Helper: center a text horizontally at height y
     auto centerText = [&](sf::Text& t, float y)
@@ -347,15 +349,63 @@ int main()
         sf::FloatRect b = t.getLocalBounds();
         t.setPosition({(windowWidth - b.size.x) / 2.f - b.position.x, y});
     };
+        // Extra hint for level 1 (gold, like the pads)
+    sf::Text gateHintText(font, "STEP ON THE GOLD PAD TO OPEN THE GOLD WALL", 12);
+    gateHintText.setFillColor(sf::Color(230, 190, 60));
 
     centerText(hintText, windowHeight - 32.f);
+    centerText(gateHintText, windowHeight - 52.f);
     centerText(titleText, 70.f);
     centerText(subtitleText, 150.f);
-    centerText(startText, 400.f);
+    centerText(startText, 525.f);
     centerText(jamText, 560.f);
-    centerText(winText, 200.f);
-    centerText(thanksText, 290.f);
-    centerText(continueText, 400.f);
+    centerText(winText, 80.f);
+    centerText(thanksText, 145.f);
+    centerText(continueText, 525.f);
+
+    // ---- How to play (title screen) ----
+    // A dark panel behind the text so it is easy to read
+    sf::RectangleShape helpPanel({680.f, 158.f});
+    helpPanel.setPosition({60.f, 358.f});
+    helpPanel.setFillColor(sf::Color(0, 0, 0, 140));      // black, a bit see-through
+    helpPanel.setOutlineThickness(2.f);
+    helpPanel.setOutlineColor(sf::Color(230, 190, 60));   // gold border
+
+    const sf::Color keyColor(230, 190, 60);      // gold: the keys
+    const sf::Color textColor(220, 220, 235);    // light: the explanations
+
+    std::vector<sf::Text> helpTexts;
+
+    // addHelp(text, x, y, color): one line at an exact position
+    auto addHelp = [&](const std::string& s, float x, float y, sf::Color color)
+    {
+        sf::Text t(font, s, 12);
+        t.setFillColor(color);
+        t.setPosition({x, y});
+        helpTexts.push_back(t);
+    };
+
+    // addHelpCentered(text, y, color): one line centered on the screen
+    auto addHelpCentered = [&](const std::string& s, float y, sf::Color color)
+    {
+        sf::Text t(font, s, 12);
+        t.setFillColor(color);
+        centerText(t, y);
+        helpTexts.push_back(t);
+    };
+
+    addHelpCentered("HOW TO PLAY", 368.f, keyColor);
+
+    // Controls: two columns, each with a gold key and a light explanation
+    addHelp("A/D",   100.f, 394.f, keyColor);   addHelp("MOVE",         190.f, 394.f, textColor);
+    addHelp("SPACE", 420.f, 394.f, keyColor);   addHelp("JUMP",         510.f, 394.f, textColor);
+    addHelp("SHIFT", 100.f, 418.f, keyColor);   addHelp("SWAP WORLDS",  190.f, 418.f, textColor);
+    addHelp("ESC",   420.f, 418.f, keyColor);   addHelp("BACK TO TITLE", 510.f, 418.f, textColor);
+
+    // The rules of the game
+    addHelpCentered("REACH THE DOOR IN THE SUNNY WORLD",        452.f, textColor);
+    addHelpCentered("THE DARK WORLD FILLS YOUR NIGHTMARE BAR",  474.f, textColor);
+    addHelpCentered("STEP ON GOLD PADS TO OPEN GOLD WALLS",     496.f, textColor);
 
     // Helper: do the player's square and a rectangle overlap?
     auto overlaps = [](sf::Vector2f p, float size, const sf::RectangleShape& r)
@@ -752,9 +802,10 @@ int main()
     spike.setOutlineThickness(1.5f);
     spike.setOutlineColor(sf::Color(120, 15, 25));
 
-    // Level progress squares (a row under the level name)
-    sf::RectangleShape levelSquare({10.f, 10.f});
-
+        // Ending scene
+    sf::RectangleShape winDoor = goal;     // a copy of the exit door
+    winDoor.setPosition({windowWidth / 2.f + 30.f, platformTop - 60.f});
+    float confettiTimer = 0.f;             // spawns confetti at a steady rate
     sf::Clock clock;
 
     while (window.isOpen())
@@ -840,7 +891,23 @@ int main()
                 }
             }
         }
+          for (auto it = particles.begin(); it != particles.end(); )
+        {
+            it->lifetime -= dt;
+            if (it->lifetime <= 0.f)
+            {
+                it = particles.erase(it);
+            }
+            else
+            {
+                it->shape.move(it->velocity * dt);
 
+                sf::Color c = it->shape.getFillColor();
+                c.a = static_cast<std::uint8_t>(255.f * (it->lifetime / it->maxLife));
+                it->shape.setFillColor(c);
+                ++it;
+            }
+        }
         // ---------- Title screen ----------
         if (state == GameState::Title)
         {
@@ -869,6 +936,9 @@ int main()
 
             window.draw(titleText);
             window.draw(subtitleText);
+             window.draw(helpPanel);
+            for (const auto& t : helpTexts)
+                window.draw(t);
 
             if (static_cast<int>(elapsed * 2.f) % 2 == 0)   // blink
                 window.draw(startText);
@@ -881,7 +951,50 @@ int main()
         // ---------- Win screen ----------
         if (state == GameState::Won)
         {
-            window.clear(sf::Color(255, 210, 50));
+            updateClouds(dt);
+
+            // Confetti: a new piece every 0.03 seconds, falling from the top
+            static const sf::Color palette[] = {
+                sf::Color(255, 210, 50), sf::Color::White,
+                sf::Color(150, 50, 200), sf::Color(255, 120, 160),
+                sf::Color(90, 200, 255)
+            };
+
+            confettiTimer += dt;
+            while (confettiTimer > 0.03f)
+            {
+                confettiTimer -= 0.03f;
+
+                Particle p;
+                p.shape.setSize({randomFloat(5.f, 9.f), randomFloat(5.f, 9.f)});
+                p.shape.setPosition({randomFloat(0.f, windowWidth), -10.f});
+                p.shape.setFillColor(palette[static_cast<int>(randomFloat(0.f, 4.99f))]);
+                p.velocity = {randomFloat(-40.f, 40.f), randomFloat(90.f, 200.f)};
+                p.maxLife = randomFloat(3.f, 4.5f);
+                p.lifetime = p.maxLife;
+                particles.push_back(p);
+            }
+
+            window.clear(sf::Color::Black);
+            window.draw(topBackground);
+
+            for (const auto& c : clouds)
+                window.draw(c.sprite);
+
+            window.draw(bottomBackground);
+            window.draw(middle);
+            window.draw(winDoor);
+
+            // The player hops in front of the door
+            float hop = std::abs(std::sin(elapsed * 5.f)) * 14.f;
+            playerSprite.setScale({1.f, 1.f});
+            playerSprite.setPosition({windowWidth / 2.f - 30.f,
+                                      platformTop - playerSize / 2.f - hop});
+            window.draw(playerSprite);
+
+            for (const auto& p : particles)
+                window.draw(p.shape);
+
             window.draw(winText);
             window.draw(thanksText);
 
@@ -891,29 +1004,10 @@ int main()
             window.display();
             continue;
         }
-
         // ---------- Playing ----------
 
         updateClouds(dt);
-
-        // Update particles: move them, fade them out, remove the dead ones
-        for (auto it = particles.begin(); it != particles.end(); )
-        {
-            it->lifetime -= dt;
-            if (it->lifetime <= 0.f)
-            {
-                it = particles.erase(it);
-            }
-            else
-            {
-                it->shape.move(it->velocity * dt);
-
-                sf::Color c = it->shape.getFillColor();
-                c.a = static_cast<std::uint8_t>(255.f * (it->lifetime / it->maxLife));
-                it->shape.setFillColor(c);
-                ++it;
-            }
-        }
+    
 
         // Music crossfade: slide musicMix toward 0 (top world) or 1 (bottom world)
         float mixTarget = inTopWorld ? 0.f : 1.f;
@@ -1140,10 +1234,12 @@ int main()
             winSound.play();
             currentLevel++;
 
-            if (currentLevel >= totalLevels)
+         if (currentLevel >= totalLevels)
             {
                 state = GameState::Won;
                 stopMusic();
+                particles.clear();       // remove leftover sparks
+                confettiTimer = 0.f;
             }
             else
             {
@@ -1247,24 +1343,6 @@ int main()
         window.draw(barBack);
         window.draw(barFill);
 
-               // Level progress squares: one centered row under the level name
-        const float squareStep = 16.f;                                     // space between squares
-        float startX = (windowWidth - totalLevels * squareStep) / 2.f;    // makes the row centered
-
-        for (int i = 0; i < totalLevels; i++)
-        {
-            levelSquare.setPosition({startX + i * squareStep, 40.f});     // y = 40: below the name
-
-            if (i < currentLevel)
-                levelSquare.setFillColor(sf::Color(255, 210, 50));    // completed
-            else if (i == currentLevel)
-                levelSquare.setFillColor(sf::Color::White);           // current
-            else
-                levelSquare.setFillColor(sf::Color(90, 90, 100));     // still ahead
-
-            window.draw(levelSquare);
-        }
-
         // Level name, centered at the top (only while a real level is active)
         if (currentLevel < totalLevels)
         {
@@ -1273,9 +1351,12 @@ int main()
             window.draw(levelText);
         }
 
-        // Controls hint, only on the first level
+        // Hints, only on the first level
         if (currentLevel == 0)
+        {
             window.draw(hintText);
+            window.draw(gateHintText);
+        }
 
         window.display();
     }
