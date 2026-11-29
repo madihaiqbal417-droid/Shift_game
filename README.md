@@ -71,6 +71,3 @@ Built with [SFML](https://www.sfml-dev.org/) (zlib license).
 - **"Starlings and wind.wav"** by SiriusParsec, [freesound.org/s/532091](https://freesound.org/s/532091/), licensed under [Creative Commons 0](https://creativecommons.org/publicdomain/zero/1.0/). Used as the calm music for the sunny world.
 - **"Horror-Suspense Drone - Anguished Souls"** by Hybrid_V, [freesound.org/s/320951](https://freesound.org/s/320951/), licensed under [Attribution 4.0 (CC BY 4.0)](https://creativecommons.org/licenses/by/4.0/). Trimmed to make a loop, and used as the nightmare music for the dark world.
 
-### Other assets
-
-The sound effects and the pixel-art sprites were created with scripts during development.
