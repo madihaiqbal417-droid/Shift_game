@@ -29,7 +29,7 @@ There are **19 levels**.
 
 Download `SHIFT_Windows.zip` from the itch.io page, unzip it, and run `Shift_game.exe`. Keep the `assets` folder next to the exe.
 
-itch.io page: *add your link here*
+itch.io page:https://madihaiqbal417-droid.itch.io/shift-two-realities
 
 ## Build from source
 
