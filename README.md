@@ -58,7 +58,7 @@ CMakeLists.txt    build configuration
 
 ## Credits
 
-Game design and code: *add your name here*.
+Game design and code: Madiha Iqbal
 
 Built with [SFML](https://www.sfml-dev.org/) (zlib license).
 
